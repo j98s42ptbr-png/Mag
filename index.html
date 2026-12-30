@@ -1,0 +1,2457 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#090b10">
+<title>PhotoCurve Lab — Фотометрия и O–C</title>
+<style>
+:root{
+  --bg:#090b10; --card:#10141d; --card2:#141a26;
+  --border:rgba(255,255,255,.075); --border2:rgba(255,255,255,.13);
+  --txt:#f1f4f9; --muted:#8893a7; --dim:#5d6779;
+  --acc1:#4e8cff; --acc2:#8b5cf6;
+  --grad:linear-gradient(135deg,#4e8cff,#8b5cf6);
+  --ok:#34d399; --warn:#fbbf24; --err:#f87171;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  overflow-x:hidden;width:100%;
+}
+body{padding-bottom:60px}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:#232b3b;border-radius:6px}
+
+/* === HEADER === */
+header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(9,11,16,.85);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+}
+.nav{max-width:1440px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;letter-spacing:-.02em}
+.logo-ico{
+  width:30px;height:30px;border-radius:9px;background:var(--grad);
+  display:grid;place-items:center;font-size:15px;flex-shrink:0;
+}
+.logo span{background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.lang-sw{display:flex;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:2px;margin-left:auto}
+.lang-sw button{background:transparent;border:none;padding:4px 9px;border-radius:6px;font-weight:700;font-size:11px;color:var(--muted);cursor:pointer}
+.lang-sw button.active{background:var(--grad);color:#fff}
+
+/* === TABS === */
+.tabs{
+  max-width:1440px;margin:0 auto;padding:12px 16px 0;
+  display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  background:transparent;border:1px solid transparent;padding:8px 14px;
+  border-radius:9px;color:var(--muted);font-weight:700;font-size:13px;
+  cursor:pointer;white-space:nowrap;flex-shrink:0;transition:.15s;
+}
+.tab:hover{color:var(--txt);background:rgba(255,255,255,.04)}
+.tab.active{color:#fff;background:rgba(78,140,255,.15);box-shadow:inset 0 0 0 1px rgba(78,140,255,.32)}
+
+/* === WRAP === */
+.wrap{max-width:1440px;margin:0 auto;padding:16px}
+.panel{display:none}
+.panel.active{display:block;animation:fade .2s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* === GRID (CRITICAL: min-width: 0) === */
+.grid-main{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 340px;
+  gap:14px;
+  align-items:start;
+}
+.grid-main > *, .col-left, .col-right { min-width: 0; }
+@media (max-width: 900px){
+  .grid-main{grid-template-columns:1fr}
+}
+
+/* === CARDS === */
+.card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--r);padding:14px;min-width:0;
+  overflow:hidden;
+}
+.card + .card{margin-top:12px}
+.card-h{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:8px;margin-bottom:10px;flex-wrap:wrap;
+}
+.card-t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;min-width:0}
+.ico{
+  width:28px;height:28px;border-radius:8px;background:rgba(78,140,255,.12);
+  display:grid;place-items:center;color:#7eaaff;font-size:14px;flex-shrink:0;
+}
+
+/* === DROPZONE === */
+.drop{
+  border:1.5px dashed rgba(255,255,255,.16);border-radius:11px;
+  padding:28px 14px;text-align:center;cursor:pointer;transition:.2s;
+  background:rgba(255,255,255,.015);
+}
+.drop:hover,.drop.drag{border-color:var(--acc1);background:rgba(78,140,255,.06)}
+.drop b{display:block;font-size:14px;margin-bottom:4px}
+.drop small{color:var(--muted);font-size:12px}
+
+/* === VIEWER === */
+.viewer-wrap{
+  position:relative;background:#040609;border-radius:11px;
+  overflow:hidden;border:1px solid var(--border);
+  height:480px;user-select:none;touch-action:none;
+}
+@media (max-width: 700px){ .viewer-wrap{height:320px} }
+#viewCanvas{display:block;width:100%;height:100%;cursor:crosshair}
+.viewer-bar{
+  position:absolute;top:8px;left:8px;right:8px;
+  display:flex;justify-content:space-between;
+  pointer-events:none;gap:6px;flex-wrap:wrap;
+}
+.chip{
+  pointer-events:auto;background:rgba(10,14,22,.82);backdrop-filter:blur(8px);
+  border:1px solid var(--border2);border-radius:8px;padding:4px 9px;
+  font-size:11px;color:#b8c4d9;font-family:ui-monospace,monospace;
+}
+.mode-sw{
+  display:flex;gap:2px;pointer-events:auto;
+  background:rgba(10,14,22,.85);backdrop-filter:blur(8px);
+  padding:3px;border-radius:9px;border:1px solid var(--border2);
+}
+.mode-sw button{
+  background:transparent;border:none;color:var(--muted);
+  padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;
+  cursor:pointer;white-space:nowrap;
+}
+.mode-sw button.active{background:var(--grad);color:#fff}
+
+.popup{
+  position:absolute;z-index:40;background:#121826;
+  border:1px solid var(--border2);border-radius:10px;padding:10px;
+  width:210px;box-shadow:0 12px 30px rgba(0,0,0,.6);display:none;
+}
+.popup input{margin-bottom:7px}
+.popup-row{display:flex;gap:6px}
+
+/* === BUTTONS === */
+.btn{
+  border:none;cursor:pointer;font-weight:700;border-radius:9px;
+  padding:8px 14px;transition:.15s;
+  display:inline-flex;align-items:center;gap:6px;font-size:13px;
+  white-space:nowrap;
+}
+.btn-grad{background:var(--grad);color:#fff}
+.btn-grad:hover{filter:brightness(1.1)}
+.btn-ghost{background:var(--card2);color:var(--txt);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--border2);background:#1a2232}
+.btn-sm{padding:5px 10px;font-size:11.5px;border-radius:7px}
+.btn-danger{background:rgba(248,113,113,.12);color:#fca5a5;border:1px solid rgba(248,113,113,.3)}
+.btn-icon{
+  background:transparent;border:none;color:var(--dim);
+  cursor:pointer;padding:4px 6px;border-radius:6px;font-size:13px;
+}
+.btn-icon:hover{background:rgba(248,113,113,.15);color:#fca5a5}
+
+/* === INPUTS === */
+.field{margin-bottom:10px}
+.field label{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.input,select{
+  width:100%;background:#0b0f17;border:1px solid var(--border);
+  border-radius:8px;padding:7px 9px;color:var(--txt);
+  outline:none;transition:.15s;font-size:13px;min-width:0;
+}
+.input:focus,select:focus{border-color:var(--acc1);box-shadow:0 0 0 3px rgba(78,140,255,.14)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;min-width:0}
+@media (max-width: 500px){
+  .row3{grid-template-columns:1fr 1fr}
+}
+.chk{
+  display:flex;align-items:center;gap:5px;padding:5px 9px;
+  border-radius:7px;background:var(--card2);border:1px solid var(--border);
+  font-size:11.5px;cursor:pointer;font-weight:600;white-space:nowrap;
+}
+.chk input{accent-color:var(--acc1)}
+
+/* === TABLES (CRITICAL: scroll inside wrapper) === */
+.tbl-wrap{
+  overflow-x:auto;max-width:100%;min-width:0;
+  border-radius:10px;border:1px solid var(--border);
+  -webkit-overflow-scrolling:touch;
+}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:max-content}
+th{
+  text-align:left;padding:8px 10px;background:#0c1017;color:var(--muted);
+  font-weight:700;font-size:10.5px;text-transform:uppercase;
+  letter-spacing:.04em;border-bottom:1px solid var(--border);white-space:nowrap;
+}
+td{
+  padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.045);
+  white-space:nowrap;font-size:12px;
+}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.mono{font-family:ui-monospace,'SF Mono',monospace}
+.tag{
+  display:inline-block;padding:2px 7px;border-radius:6px;
+  font-size:10px;font-weight:700;
+}
+.tag-ok{background:rgba(52,211,153,.14);color:#6ee7b7}
+.tag-warn{background:rgba(251,191,36,.14);color:#fcd34d}
+.tag-p{background:rgba(78,140,255,.16);color:#8cb6ff}
+.tag-s{background:rgba(139,92,246,.18);color:#c4b5fd}
+
+/* === MEASURE BOX === */
+.measure-box{
+  background:linear-gradient(180deg,rgba(78,140,255,.09),rgba(139,92,246,.05));
+  border:1px solid rgba(78,140,255,.24);border-radius:11px;
+  padding:11px;margin-top:10px;
+}
+.m-big{font-size:22px;font-weight:800;letter-spacing:-.02em;color:#fff}
+.m-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.m-cell{background:rgba(0,0,0,.28);border-radius:7px;padding:6px 8px;min-width:0}
+.m-cell small{display:block;color:var(--muted);font-size:10px}
+.m-cell b{font-size:12px;font-family:ui-monospace,monospace;display:block;overflow:hidden;text-overflow:ellipsis}
+
+/* === REFS LIST === */
+.refs-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.ref-item{
+  display:flex;align-items:center;gap:7px;
+  padding:6px 8px;background:var(--card2);
+  border:1px solid var(--border);border-radius:8px;
+}
+.ref-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.ref-name{font-size:11.5px;font-weight:700;flex-shrink:0}
+.ref-mag{
+  width:70px;background:#0b0f17;border:1px solid var(--border);
+  border-radius:6px;padding:3px 6px;font-size:11.5px;
+  font-family:ui-monospace,monospace;text-align:right;
+}
+.hint{font-size:11.5px;color:var(--muted);margin-top:6px}
+
+/* === CHARTS === */
+.chart-box{
+  position:relative;background:#070a0f;
+  border:1px solid var(--border);border-radius:11px;
+  padding:6px;height:300px;min-width:0;
+}
+@media (max-width: 600px){ .chart-box{height:240px} }
+.chart-box canvas{display:block;width:100%;height:100%}
+.chart-tip{
+  position:absolute;pointer-events:none;
+  background:rgba(12,16,26,.96);border:1px solid var(--border2);
+  border-radius:8px;padding:6px 9px;font-size:11px;
+  display:none;z-index:10;white-space:nowrap;
+  box-shadow:0 6px 20px rgba(0,0,0,.5);
+}
+
+/* === HISTOGRAM === */
+#histCanvas{width:100%;height:80px;display:block;border-radius:8px;background:#070a0f;border:1px solid var(--border)}
+
+/* === ANNO LIST === */
+.anno-item{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 9px;background:var(--card2);
+  border:1px solid var(--border);border-radius:8px;margin-bottom:6px;
+}
+.anno-item input{
+  background:transparent;border:none;padding:2px 4px;flex:1;
+  font-weight:600;font-size:12.5px;min-width:0;
+}
+.anno-item input:focus{background:rgba(255,255,255,.04);border-radius:5px;outline:none}
+
+/* === EQUIPMENT === */
+.eq-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.eq-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0}
+.eq-card h3{font-size:13px;margin-bottom:9px;display:flex;align-items:center;gap:7px}
+.eq-item{display:grid;grid-template-columns:120px minmax(0,1fr);gap:7px;align-items:center;margin-bottom:6px}
+.eq-item label{font-size:11.5px;color:var(--muted)}
+.eq-item input,.eq-item select{padding:5px 7px;font-size:12px}
+
+/* === STATS === */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;min-width:0}
+@media (max-width: 600px){ .stats{grid-template-columns:repeat(2,1fr)} }
+.stat{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:11px;padding:9px 12px;min-width:0;
+}
+.stat b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.stat small{color:var(--muted);font-size:10.5px}
+
+/* === LOADING OVERLAY === */
+.overlay{
+  position:fixed;inset:0;background:rgba(9,11,16,.85);
+  backdrop-filter:blur(6px);z-index:300;
+  display:none;place-items:center;flex-direction:column;gap:14px;
+}
+.overlay.show{display:grid}
+.spinner{
+  width:36px;height:36px;border:3px solid rgba(78,140,255,.2);
+  border-top-color:var(--acc1);border-radius:50%;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.overlay-txt{font-size:13px;color:var(--muted);text-align:center;padding:0 20px}
+
+/* === TOAST === */
+.toast{
+  position:fixed;bottom:20px;left:50%;
+  transform:translateX(-50%) translateY(80px);
+  background:#151c2b;border:1px solid var(--border2);
+  border-radius:10px;padding:10px 16px;font-weight:600;font-size:12.5px;
+  z-index:200;transition:.28s;box-shadow:0 10px 30px rgba(0,0,0,.5);
+  max-width:calc(100vw - 40px);text-align:center;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* === PRINT === */
+@media print{
+  header,.tabs,.no-print,.btn,.overlay,.toast{display:none!important}
+  body{background:#fff!important;color:#111!important;padding:0}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav">
+    <div class="logo"><div class="logo-ico">✦</div><div>PHOTOCURVE <span>LAB</span></div></div>
+    <div class="lang-sw">
+      <button id="langRu" class="active">RU</button>
+      <button id="langBe">BE</button>
+    </div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-tab="workspace">Работа</button>
+  <button class="tab" data-tab="curve">Кривая блеска</button>
+  <button class="tab" data-tab="oc">Минимумы и O–C</button>
+  <button class="tab" data-tab="equip">Оборудование</button>
+  <button class="tab" data-tab="anno">Метки</button>
+  <button class="btn btn-grad btn-sm" id="btnPrint" style="margin-left:auto">Печать отчёта</button>
+</div>
+
+<div class="wrap">
+
+  <div class="stats">
+    <div class="stat"><b id="stFrames">0</b><small>кадров</small></div>
+    <div class="stat"><b id="stTarget">—</b><small>m цели</small></div>
+    <div class="stat"><b id="stRefs">0</b><small>опорных звёзд</small></div>
+    <div class="stat"><b id="stOC">—</b><small>O–C, мин</small></div>
+  </div>
+
+  <!-- ============ WORKSPACE ============ -->
+  <section class="panel active" id="panel-workspace">
+    <div class="grid-main">
+      <div class="col-left">
+
+        <!-- Viewer -->
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t"><div class="ico">🖼</div><span>Изображение кадра</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" id="btnZoomIn">＋</button>
+              <button class="btn btn-ghost btn-sm" id="btnZoomOut">－</button>
+              <button class="btn btn-ghost btn-sm" id="btnFit">Вписать</button>
+              <button class="btn btn-ghost btn-sm" id="btnDemo">Демо</button>
+              <button class="btn btn-ghost btn-sm" id="btnClearFrames">Очистить</button>
+            </div>
+          </div>
+
+          <div class="drop" id="dropzone">
+            <b>Перетащите CR2 / FITS / PNG / JPG / TIFF сюда</b>
+            <small>или нажмите для выбора файлов (можно несколько кадров серии)</small>
+            <input type="file" id="fileInput" multiple
+              accept=".cr2,.cr3,.nef,.arw,.dng,.fit,.fits,.fts,.png,.jpg,.jpeg,.tif,.tiff" hidden>
+          </div>
+
+          <div class="viewer-wrap" id="viewerWrap" style="display:none;margin-top:10px">
+            <canvas id="viewCanvas"></canvas>
+            <div class="viewer-bar">
+              <div class="chip" id="pxInfo">x:— y:— val:—</div>
+              <div class="mode-sw">
+                <button id="modeTarget" class="active">Цель</button>
+                <button id="modeRef">Опора</button>
+                <button id="modeAnno">Метка</button>
+              </div>
+            </div>
+            <div class="popup" id="refPop">
+              <input class="input" id="refMagInput" type="number" step="0.01" placeholder="m опорной (напр. 11.50)">
+              <input class="input" id="refNameInput" placeholder="Имя (опц.)">
+              <div class="popup-row">
+                <button class="btn btn-grad btn-sm" id="refSave" style="flex:1">OK</button>
+                <button class="btn btn-ghost btn-sm" id="refCancel">✕</button>
+              </div>
+            </div>
+            <div class="popup" id="annoPop">
+              <input class="input" id="annoTextInput" placeholder="Название / ID">
+              <input class="input" id="annoCatInput" placeholder="Каталог (VSX/GCVS)">
+              <div class="popup-row">
+                <button class="btn btn-grad btn-sm" id="annoSave" style="flex:1">OK</button>
+                <button class="btn btn-ghost btn-sm" id="annoCancel">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">
+            <label class="chk"><input type="checkbox" id="chkCirc" checked>Апертуры</label>
+            <label class="chk"><input type="checkbox" id="chkPins" checked>Метки</label>
+            <label class="chk"><input type="checkbox" id="chkInv">Инвертировать</label>
+          </div>
+        </div>
+
+        <!-- Frames table -->
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t"><div class="ico">🎞</div><span>Кадры и измерения</span> <span class="tag tag-ok" id="frameCountTag">0</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" id="btnProcessAll">Обработать все</button>
+              <button class="btn btn-ghost btn-sm" id="btnExportCsv">CSV</button>
+            </div>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr>
+                <th>#</th><th>Файл</th><th>Дата (из файла)</th><th>JD</th>
+                <th>m</th><th>±σ</th><th>SNR</th><th>Опор</th>
+              </tr></thead>
+              <tbody id="framesBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Light curve (main) -->
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t"><div class="ico">📈</div><span>Кривая блеска</span></div>
+            <button class="btn btn-ghost btn-sm" id="btnExportLc">SVG</button>
+          </div>
+          <div class="chart-box"><canvas id="lcChart"></canvas><div class="chart-tip" id="lcTip"></div></div>
+          <div class="hint" id="lcHint">Загрузите кадры и укажите цель + опорные звёзды — кривая построится автоматически.</div>
+        </div>
+      </div>
+
+      <div class="col-right">
+        <!-- Photometry -->
+        <div class="card">
+          <div class="card-h"><div class="card-t"><div class="ico">📡</div><span>Фотометрия</span></div></div>
+
+          <div class="row3">
+            <div class="field"><label>Апертура r</label><input class="input" type="number" id="apR" value="12" min="1" step="1"></div>
+            <div class="field"><label>Фон r_in</label><input class="input" type="number" id="bgIn" value="20" min="2" step="1"></div>
+            <div class="field"><label>Фон r_out</label><input class="input" type="number" id="bgOut" value="32" min="3" step="1"></div>
+          </div>
+
+          <div class="field"><label>Целевая звезда</label><input class="input" id="targetName" value="—"></div>
+
+          <button class="btn btn-grad" id="btnMeasure" style="width:100%;justify-content:center">Измерить текущий кадр</button>
+
+          <div class="measure-box">
+            <small style="color:var(--muted)">m цели (усреднено по опорам)</small>
+            <div class="m-big" id="resMag">—</div>
+            <div class="m-grid">
+              <div class="m-cell"><small>±σ</small><b id="resErr">—</b></div>
+              <div class="m-cell"><small>SNR</small><b id="resSnr">—</b></div>
+              <div class="m-cell"><small>F_net</small><b id="resFlux">—</b></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reference stars -->
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t"><div class="ico">⭐</div><span>Опорные звёзды</span> <span class="tag tag-p" id="refCountTag">0</span></div>
+          </div>
+          <div class="refs-list" id="refsList"></div>
+          <div class="hint">Активируйте режим «Опора» на изображении и тапните по звезде. Можно добавить несколько — итог усредняется взвешенно.</div>
+        </div>
+
+        <!-- Histogram -->
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t"><div class="ico">📊</div><span>Гистограмма</span></div>
+            <label class="chk"><input type="checkbox" id="chkHistLog" checked>log</label>
+          </div>
+          <canvas id="histCanvas"></canvas>
+        </div>
+
+        <!-- Coords -->
+        <div class="card">
+          <div class="card-h"><div class="card-t"><div class="ico">🎯</div><span>Координаты / время</span></div></div>
+          <div class="row2">
+            <div class="field"><label>RA, °</label><input class="input" id="targetRA" type="number" step="0.0001" placeholder="275.1234"></div>
+            <div class="field"><label>Dec, °</label><input class="input" id="targetDec" type="number" step="0.0001" placeholder="48.1234"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Широта, °</label><input class="input" id="obsLat" type="number" step="0.0001" value="53.9"></div>
+            <div class="field"><label>Долгота, °</label><input class="input" id="obsLon" type="number" step="0.0001" value="27.56"></div>
+          </div>
+          <div class="field"><label>Поправка часов, с</label><input class="input" id="timeCorr" type="number" value="0" step="1"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CURVE TAB ============ -->
+  <section class="panel" id="panel-curve">
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><div class="ico">🌀</div><span>Фазированная кривая</span></div>
+        <button class="btn btn-ghost btn-sm" id="btnExportPh">SVG</button>
+      </div>
+      <div class="chart-box"><canvas id="phChart"></canvas><div class="chart-tip" id="phTip"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><div class="ico">🔍</div><span>Поиск периода (PDM)</span></div>
+        <button class="btn btn-grad btn-sm" id="btnSearchPeriod">Найти период</button>
+      </div>
+      <div class="row3">
+        <div class="field"><label>P мин, d</label><input class="input" id="pMin" type="number" value="0.15" step="0.01"></div>
+        <div class="field"><label>P макс, d</label><input class="input" id="pMax" type="number" value="12" step="0.1"></div>
+        <div class="field"><label>Заданный P, d</label><input class="input" id="pFixed" type="number" step="0.00001" placeholder="авто"></div>
+      </div>
+      <div id="periodCandidates"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><div class="ico">💾</div><span>Сессия</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" id="btnExportSession">JSON</button>
+          <button class="btn btn-ghost btn-sm" id="btnImportSession">Импорт JSON</button>
+          <input type="file" id="sessionInput" accept=".json" hidden>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ OC TAB ============ -->
+  <section class="panel" id="panel-oc">
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><div class="ico">⏱</div><span>Эфемерида и минимумы</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-grad btn-sm" id="btnAutoMin">Авто-поиск минимумов</button>
+          <button class="btn btn-ghost btn-sm" id="btnAddMin">＋ Минимум</button>
+          <button class="btn btn-ghost btn-sm" id="btnExportOC">CSV O–C</button>
+        </div>
+      </div>
+      <div class="row3">
+        <div class="field"><label>T₀ (JD)</label><input class="input" id="ephemT0" type="number" step="0.000001"></div>
+        <div class="field"><label>P (суток)</label><input class="input" id="ephemP" type="number" step="0.000001"></div>
+        <div class="field"><label>Модель</label>
+          <select id="ocModel"><option value="linear">Линейная</option><option value="quad">Квадратичная</option></select>
+        </div>
+      </div>
+      <div id="ephemSummary" class="measure-box" style="display:none">
+        <small style="color:var(--muted)">Результат подгонки</small>
+        <div class="m-grid" style="grid-template-columns:repeat(4,1fr)">
+          <div class="m-cell"><small>T₀ new</small><b id="fitT0">—</b></div>
+          <div class="m-cell"><small>P new</small><b id="fitP">—</b></div>
+          <div class="m-cell"><small>ΔP</small><b id="fitDP">—</b></div>
+          <div class="m-cell"><small>dP/dt</small><b id="fitDPDT">—</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><div class="ico">📉</div><span>O–C диаграмма</span></div>
+        <button class="btn btn-ghost btn-sm" id="btnExportOCsvg">SVG</button>
+      </div>
+      <div class="chart-box" style="height:340px"><canvas id="ocChart"></canvas><div class="chart-tip" id="ocTip"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><div class="card-t"><div class="ico">📌</div><span>Таблица минимумов</span></div></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Тип</th><th>JD</th><th>E</th><th>C</th><th>O–C (мин)</th><th>±σ</th><th>Метод</th><th></th>
+          </tr></thead>
+          <tbody id="minBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EQUIP TAB ============ -->
+  <section class="panel" id="panel-equip">
+    <div class="card-h" style="margin-bottom:12px">
+      <div class="card-t"><div class="ico">🔭</div><span>Оборудование и условия</span></div>
+      <button class="btn btn-ghost btn-sm" id="btnSaveEq">Сохранить</button>
+    </div>
+    <div class="eq-grid">
+      <div class="eq-card">
+        <h3>🔭 Телескоп / объектив</h3>
+        <div class="eq-item"><label>Тип</label><select id="eqTelType"><option>Рефрактор</option><option>Рефлектор</option><option>Катадиоптрик</option><option>Объектив</option></select></div>
+        <div class="eq-item"><label>Модель</label><input class="input" id="eqTelModel"></div>
+        <div class="eq-item"><label>Апертура, мм</label><input class="input" id="eqTelAp" type="number"></div>
+        <div class="eq-item"><label>Фокус, мм</label><input class="input" id="eqTelFL" type="number"></div>
+        <div class="eq-item"><label>f/</label><input class="input" id="eqTelFR" type="number" step="0.1"></div>
+      </div>
+      <div class="eq-card">
+        <h3>📷 Камера</h3>
+        <div class="eq-item"><label>Модель</label><input class="input" id="eqCamModel"></div>
+        <div class="eq-item"><label>Тип</label><select id="eqCamSensor"><option>CMOS</option><option>CCD</option><option>DSLR</option></select></div>
+        <div class="eq-item"><label>Пиксель, мкм</label><input class="input" id="eqCamPx" type="number" step="0.01"></div>
+        <div class="eq-item"><label>ISO / Gain</label><input class="input" id="eqCamISO"></div>
+        <div class="eq-item"><label>Битность</label><input class="input" id="eqCamBits" type="number"></div>
+      </div>
+      <div class="eq-card">
+        <h3>⚙️ Монтировка</h3>
+        <div class="eq-item"><label>Модель</label><input class="input" id="eqMntModel"></div>
+        <div class="eq-item"><label>Тип</label><select id="eqMntType"><option>Экваториальная</option><option>Альт-азимутальная</option></select></div>
+        <div class="eq-item"><label>Гидирование</label><select id="eqMntGuide"><option>Да</option><option>Нет</option></select></div>
+      </div>
+      <div class="eq-card">
+        <h3>🌤 Условия</h3>
+        <div class="eq-item"><label>Дата</label><input class="input" id="eqDate" type="datetime-local"></div>
+        <div class="eq-item"><label>Место</label><input class="input" id="eqLoc"></div>
+        <div class="eq-item"><label>Эксп., с</label><input class="input" id="eqExp" type="number"></div>
+        <div class="eq-item"><label>Кадров</label><input class="input" id="eqFrames" type="number"></div>
+        <div class="eq-item"><label>Наблюдатель</label><input class="input" id="eqObserver"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ANNO TAB ============ -->
+  <section class="panel" id="panel-anno">
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t"><div class="ico">🏷</div><span>Метки звёзд</span></div>
+        <button class="btn btn-ghost btn-sm" id="btnClearAnno">Очистить</button>
+      </div>
+      <p class="hint" style="margin-bottom:10px">Включите режим «Метка» на изображении и тапните по звезде.</p>
+      <div id="annoList"></div>
+    </div>
+  </section>
+
+</div>
+
+<div class="overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="overlay-txt" id="loadingText">Загрузка...</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   SAFE STORAGE (iOS WebView may throw)
+   ============================================================ */
+const LS = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){ } }
+};
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const REF_COLORS = ['#f472b6','#a78bfa','#34d399','#fbbf24','#f87171','#60a5fa','#c084fc','#fb923c','#2dd4bf'];
+const S = {
+  frames: [],
+  curIdx: -1,
+  target: null,       // {x, y}
+  refs: [],           // [{x, y, mag, name, color}]
+  annotations: [],    // [{x, y, text, cat}]
+  measurements: [],   // [{jd, mag, err, snr, flux, frame, nRefs}]
+  minima: [],         // [{type, jd, err, method}]
+  ephemeris: {T0:0, P:0},
+  period: 0,
+  view: {scale:1, ox:0, oy:0},
+  mode: 'target',
+  pendingRef: null,
+  pendingAnno: null,
+  ocFit: null
+};
+
+const $ = id => document.getElementById(id);
+const fmt = (v, d=2) => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(d);
+const arrMin = a => { let m=Infinity; for(let i=0;i<a.length;i++) if(a[i]<m) m=a[i]; return m; };
+const arrMax = a => { let m=-Infinity; for(let i=0;i<a.length;i++) if(a[i]>m) m=a[i]; return m; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg, ms=2400){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(()=>t.classList.remove('show'), ms);
+}
+function showLoading(text){ $('loadingText').textContent = text; $('loadingOverlay').classList.add('show'); }
+function hideLoading(){ $('loadingOverlay').classList.remove('show'); }
+function downloadText(text, filename, type){
+  const blob = new Blob([text], {type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+/* ============================================================
+   DATE FROM FILENAME
+   ============================================================ */
+function parseDateFromFilename(name){
+  if(!name) return null;
+  const base = name.replace(/\.[^.]+$/, '');
+  // Priority order: full datetime → compact → partial
+  const patterns = [
+    /(\d{4})[-_:.]?(\d{2})[-_:.]?(\d{2})[-_ :T.]?(\d{2})[-_:.]?(\d{2})[-_:.]?(\d{2})/,
+    /(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/,
+    /(\d{4})[-_:.]?(\d{2})[-_:.]?(\d{2})[-_ :T.]?(\d{2})[-_:.]?(\d{2})/,
+  ];
+  for(const p of patterns){
+    const m = base.match(p);
+    if(m){
+      const Y=+m[1], Mo=+m[2], D=+m[3];
+      const h=+(m[4]||0), mi=+(m[5]||0), s=+(m[6]||0);
+      if(Y>=1990 && Y<=2100 && Mo>=1 && Mo<=12 && D>=1 && D<=31 && h<24 && mi<60 && s<60){
+        return new Date(Date.UTC(Y, Mo-1, D, h, mi, s));
+      }
+    }
+  }
+  // Date only
+  const m = base.match(/(\d{4})[-_:.]?(\d{2})[-_:.]?(\d{2})/);
+  if(m){
+    const Y=+m[1], Mo=+m[2], D=+m[3];
+    if(Y>=1990 && Y<=2100 && Mo>=1 && Mo<=12 && D>=1 && D<=31){
+      return new Date(Date.UTC(Y, Mo-1, D, 0, 0, 0));
+    }
+  }
+  return null;
+}
+
+/* ============================================================
+   DECODERS
+   ============================================================ */
+function parseFITS(buf){
+  const u8 = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  let offset = 0;
+  const HDU = 2880;
+  let hduCount = 0;
+  while(offset < u8.length && hduCount < 20){
+    const header = {};
+    let naxis=0, naxis1=0, naxis2=0, bitpix=0, bscale=1, bzero=0;
+    let foundEnd = false;
+    while(offset + 80 <= u8.length){
+      let card = '';
+      for(let i=0;i<80;i++) card += String.fromCharCode(u8[offset+i]);
+      offset += 80;
+      const key = card.slice(0,8).trim();
+      if(key === 'END'){ foundEnd = true; break; }
+      if(card[8] === '='){
+        const valStr = card.slice(10,60).trim();
+        let val = valStr;
+        if(valStr.startsWith("'")) val = valStr.slice(1, valStr.lastIndexOf("'")).trim();
+        else if(valStr === 'T' || valStr === 'F') val = (valStr === 'T');
+        else { const n = parseFloat(valStr); if(!isNaN(n)) val = n; }
+        header[key] = val;
+        if(key==='NAXIS') naxis=val;
+        if(key==='NAXIS1') naxis1=val;
+        if(key==='NAXIS2') naxis2=val;
+        if(key==='BITPIX') bitpix=val;
+        if(key==='BSCALE') bscale=val;
+        if(key==='BZERO') bzero=val;
+      }
+    }
+    if(!foundEnd) break;
+    offset = Math.ceil(offset / HDU) * HDU;
+    hduCount++;
+    const bitsPerPix = Math.abs(bitpix);
+    const dataBytes = naxis >= 2 ? naxis1 * naxis2 * (bitsPerPix/8) : 0;
+    if(naxis >= 2 && naxis1 > 0 && naxis2 > 0){
+      const data = new Float32Array(naxis1 * naxis2);
+      let p = offset;
+      for(let i=0;i<data.length;i++){
+        let v = 0;
+        if(bitpix === 8) v = u8[p++];
+        else if(bitpix === 16){ v = dv.getInt16(p, false); p+=2; }
+        else if(bitpix === 32){ v = dv.getInt32(p, false); p+=4; }
+        else if(bitpix === -32){ v = dv.getFloat32(p, false); p+=4; }
+        else if(bitpix === -64){ v = dv.getFloat64(p, false); p+=8; }
+        data[i] = v * bscale + bzero;
+      }
+      let min=Infinity, max=-Infinity;
+      for(let i=0;i<data.length;i++){ if(data[i]<min)min=data[i]; if(data[i]>max)max=data[i]; }
+      return {width:naxis1, height:naxis2, data, min, max, header};
+    }
+    offset += Math.ceil(dataBytes / HDU) * HDU;
+  }
+  throw new Error('Не найдено 2D изображение в FITS');
+}
+
+function extractRawPreview(buf){
+  const u8 = new Uint8Array(buf);
+  let best = null;
+  // Scan for embedded JPEGs using segment parsing
+  for(let i=0;i<u8.length-4;i++){
+    if(u8[i]===0xFF && u8[i+1]===0xD8 && u8[i+2]===0xFF){
+      let j = i + 2;
+      let ok = true, size = 0;
+      const limit = Math.min(u8.length-2, i + 30*1024*1024);
+      while(j < limit){
+        if(u8[j] !== 0xFF){ ok=false; break; }
+        const marker = u8[j+1];
+        if(marker === 0xD9){ size = j+2-i; break; }
+        if(marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)){ j+=2; continue; }
+        if(marker === 0xD8){ ok=false; break; }
+        if(j+3 >= limit){ ok=false; break; }
+        const segLen = (u8[j+2]<<8) | u8[j+3];
+        if(segLen < 2){ ok=false; break; }
+        j += 2 + segLen;
+      }
+      if(ok && size > 0 && (!best || size > best.len)){
+        best = {start:i, end:i+size, len:size};
+        if(size > 500*1024) i = i + size; // skip large
+      }
+    }
+  }
+  // EXIF parse
+  let dateStr = null, exp = null;
+  try {
+    const dv = new DataView(buf);
+    let le = false, baseOff = 0, hasTiff = false;
+    if(u8[0]===0x49 && u8[1]===0x49){ le=true; hasTiff=true; baseOff=0; }
+    else if(u8[0]===0x4D && u8[1]===0x4D){ le=false; hasTiff=true; baseOff=0; }
+    else if(u8[8]===0x49 && u8[9]===0x49){ le=true; hasTiff=true; baseOff=8; }
+    else if(u8[8]===0x4D && u8[9]===0x4D){ le=false; hasTiff=true; baseOff=8; }
+    if(hasTiff){
+      const ifdOff = baseOff + dv.getUint32(baseOff+4, le);
+      const n = dv.getUint16(ifdOff, le);
+      for(let i=0;i<n;i++){
+        const e = ifdOff + 2 + i*12;
+        if(e+12 > u8.length) break;
+        const tag = dv.getUint16(e, le);
+        const valOff = baseOff + dv.getUint32(e+8, le);
+        if(tag === 0x8769 && valOff+2 < u8.length){
+          const en = dv.getUint16(valOff, le);
+          for(let k=0;k<en;k++){
+            const ee = valOff + 2 + k*12;
+            if(ee+12 > u8.length) break;
+            const et = dv.getUint16(ee, le);
+            const evOff = baseOff + dv.getUint32(ee+8, le);
+            if(et === 0x9003 && evOff+20 <= u8.length){
+              let s='';
+              for(let c=0;c<19;c++) s += String.fromCharCode(u8[evOff+c]);
+              if(/^\d{4}:\d{2}:\d{2}/.test(s)) dateStr = s;
+            }
+            if(et === 0x829A && evOff+8 <= u8.length){
+              const num = dv.getUint32(evOff, le), den = dv.getUint32(evOff+4, le);
+              if(den > 0) exp = num/den;
+            }
+          }
+        }
+      }
+    }
+  } catch(e){}
+  return {jpegBytes: best ? u8.slice(best.start, best.end) : null, dateStr, exp};
+}
+
+function arrayToFloatGray(img){
+  const maxW = 1400;
+  const w = Math.min(img.width, maxW);
+  const h = Math.round(img.height * (w/img.width));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', {willReadFrequently:true});
+  ctx.drawImage(img, 0, 0, w, h);
+  const id = ctx.getImageData(0, 0, w, h).data;
+  const data = new Float32Array(w*h);
+  let min = Infinity, max = -Infinity;
+  for(let i=0,p=0;i<data.length;i++,p+=4){
+    const v = 0.299*id[p] + 0.587*id[p+1] + 0.114*id[p+2];
+    data[i] = v;
+    if(v<min) min=v; if(v>max) max=v;
+  }
+  return {width:w, height:h, data, min, max};
+}
+
+function loadImageURL(url){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error('Не удалось декодировать изображение'));
+    img.src = url;
+  });
+}
+
+async function decodeFile(file){
+  const lower = file.name.toLowerCase();
+  let frame = {name: file.name, exp: 30, date: null, jd: null, dateSource: null};
+
+  if(/\.(fit|fits|fts)$/.test(lower)){
+    const buf = await file.arrayBuffer();
+    const f = parseFITS(buf);
+    frame.width = f.width; frame.height = f.height;
+    frame.data = f.data; frame.min = f.min; frame.max = f.max;
+    frame.exp = f.header.EXPTIME || f.header.EXPOSURE || 30;
+    if(f.header['DATE-OBS']){
+      let ds = String(f.header['DATE-OBS']);
+      if(!ds.includes('T')) ds += 'T00:00:00';
+      const d = new Date(ds + 'Z');
+      if(!isNaN(d)){ frame.date = d; frame.dateSource = 'FITS'; }
+    }
+  } else if(/\.(cr2|cr3|nef|arw|dng)$/.test(lower)){
+    // Read first 30MB for preview + EXIF
+    const sliceSize = Math.min(file.size, 30 * 1024 * 1024);
+    const buf = await file.slice(0, sliceSize).arrayBuffer();
+    const ex = extractRawPreview(buf);
+    frame.exp = ex.exp || 30;
+    if(ex.dateStr){
+      const d = new Date(ex.dateStr.replace(' ','T') + 'Z');
+      if(!isNaN(d)){ frame.date = d; frame.dateSource = 'EXIF'; }
+    }
+    if(!ex.jpegBytes) throw new Error('RAW не содержит встроенного превью (нужен CR2/ARW/DNG с превью)');
+    const blob = new Blob([ex.jpegBytes], {type:'image/jpeg'});
+    const url = URL.createObjectURL(blob);
+    const img = await loadImageURL(url);
+    const g = arrayToFloatGray(img);
+    frame.url = url; frame.imgEl = img;
+    frame.width = g.width; frame.height = g.height;
+    frame.data = g.data; frame.min = g.min; frame.max = g.max;
+  } else {
+    const url = URL.createObjectURL(file);
+    const img = await loadImageURL(url);
+    const g = arrayToFloatGray(img);
+    frame.url = url; frame.imgEl = img;
+    frame.width = g.width; frame.height = g.height;
+    frame.data = g.data; frame.min = g.min; frame.max = g.max;
+  }
+
+  // Date priority: filename → decoded (EXIF/FITS) → file mtime → now
+  const fromName = parseDateFromFilename(file.name);
+  if(fromName){
+    frame.date = fromName;
+    frame.dateSource = 'filename';
+  } else if(!frame.date && file.lastModified){
+    frame.date = new Date(file.lastModified);
+    frame.dateSource = 'mtime';
+  } else if(!frame.date){
+    frame.date = new Date();
+    frame.dateSource = 'now';
+  }
+  frame.jd = frame.date.getTime() / 86400000 + 2440587.5;
+  return frame;
+}
+
+/* ============================================================
+   FILE LOADING
+   ============================================================ */
+async function loadFiles(files){
+  const arr = [...files];
+  if(!arr.length) return;
+  showLoading(`Загрузка 0/${arr.length}...`);
+  let ok = 0;
+  for(let i=0;i<arr.length;i++){
+    const file = arr[i];
+    $('loadingText').textContent = `Обработка ${i+1}/${arr.length}: ${file.name}`;
+    await new Promise(r => setTimeout(r, 10)); // let UI paint
+    try{
+      const frame = await decodeFile(file);
+      S.frames.push(frame);
+      ok++;
+    } catch(e){
+      console.error(e);
+      toast(`Ошибка ${file.name}: ${e.message}`, 4000);
+    }
+  }
+  hideLoading();
+  // Sort by time
+  S.frames.sort((a,b) => (a.jd||0) - (b.jd||0));
+  if(S.frames.length){
+    selectFrame(0);
+    toast(`Загружено кадров: ${ok}`, 2000);
+  }
+  renderAll();
+  // Auto-process if multiple frames and we already have target+refs
+  if(S.frames.length > 1 && S.target && S.refs.length > 0){
+    runAutoProcess();
+  }
+  saveLocal();
+}
+
+/* ============================================================
+   VIEWER
+   ============================================================ */
+const vc = $('viewCanvas');
+const vctx = vc.getContext('2d');
+const offCanvas = document.createElement('canvas');
+const offCtx = offCanvas.getContext('2d');
+let dragStart = null;
+let touchDist = 0, touchStart = null;
+
+function resizeCanvas(){
+  const dpr = window.devicePixelRatio || 1;
+  const rect = vc.getBoundingClientRect();
+  if(rect.width < 1 || rect.height < 1) return;
+  vc.width = Math.round(rect.width * dpr);
+  vc.height = Math.round(rect.height * dpr);
+  vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function selectFrame(idx){
+  if(idx < 0 || idx >= S.frames.length) return;
+  S.curIdx = idx;
+  const f = S.frames[idx];
+  $('dropzone').style.display = 'none';
+  $('viewerWrap').style.display = 'block';
+
+  offCanvas.width = f.width;
+  offCanvas.height = f.height;
+  const id = offCtx.createImageData(f.width, f.height);
+  const range = (f.max - f.min) || 1;
+  const inv = $('chkInv').checked;
+  const isHDR = f.max > 255 || f.min < 0;
+  for(let i=0,p=0;i<f.data.length;i++,p+=4){
+    let norm = (f.data[i] - f.min) / range;
+    if(inv) norm = 1 - norm;
+    if(!isHDR) norm = Math.pow(norm, 0.45);
+    const g = Math.max(0, Math.min(255, Math.round(norm * 255)));
+    id.data[p]=g; id.data[p+1]=g; id.data[p+2]=g; id.data[p+3]=255;
+  }
+  offCtx.putImageData(id, 0, 0);
+
+  resizeCanvas();
+  const rect = vc.getBoundingClientRect();
+  const scale = Math.min(rect.width/f.width, rect.height/f.height) * 0.95;
+  S.view.scale = scale;
+  S.view.ox = (rect.width - f.width*scale) / 2;
+  S.view.oy = (rect.height - f.height*scale) / 2;
+  drawViewer();
+  drawHistogram();
+  updateFrameUI();
+}
+
+function drawViewer(){
+  const rect = vc.getBoundingClientRect();
+  const W = rect.width, H = rect.height;
+  if(W < 1 || H < 1) return;
+  vctx.clearRect(0, 0, W, H);
+  const f = S.frames[S.curIdx];
+  if(!f) return;
+  vctx.save();
+  vctx.translate(S.view.ox, S.view.oy);
+  vctx.scale(S.view.scale, S.view.scale);
+  vctx.imageSmoothingEnabled = S.view.scale < 1.5;
+  vctx.drawImage(offCanvas, 0, 0);
+
+  if($('chkCirc').checked){
+    const r = Math.max(1, +$('apR').value || 12);
+    const rIn = Math.max(r+1, +$('bgIn').value || 20);
+    const rOut = Math.max(rIn+1, +$('bgOut').value || 32);
+    if(S.target){
+      drawAperture(S.target.x, S.target.y, r, rIn, rOut, '#4e8cff');
+      const fs = 11 / S.view.scale;
+      vctx.fillStyle = '#4e8cff';
+      vctx.font = `700 ${fs}px sans-serif`;
+      vctx.fillText('Цель', S.target.x + r + 4/S.view.scale, S.target.y - r);
+    }
+    S.refs.forEach((ref, i) => {
+      drawAperture(ref.x, ref.y, r, rIn, rOut, ref.color);
+      const fs = 11 / S.view.scale;
+      vctx.fillStyle = ref.color;
+      vctx.font = `700 ${fs}px sans-serif`;
+      vctx.fillText(`R${i+1}`, ref.x + r + 4/S.view.scale, ref.y - r);
+    });
+  }
+  if($('chkPins').checked){
+    S.annotations.forEach(a => {
+      const fs = 12 / S.view.scale;
+      vctx.beginPath();
+      vctx.arc(a.x, a.y, 4/S.view.scale, 0, 2*Math.PI);
+      vctx.fillStyle = '#fbbf24'; vctx.fill();
+      vctx.strokeStyle = '#fff'; vctx.lineWidth = 1/S.view.scale; vctx.stroke();
+      vctx.font = `600 ${fs}px sans-serif`;
+      const tw = vctx.measureText(a.text).width;
+      const padX = 4/S.view.scale, padY = 2/S.view.scale;
+      vctx.fillStyle = 'rgba(9,11,16,.78)';
+      vctx.fillRect(a.x+6/S.view.scale, a.y-fs-padY, tw+2*padX, fs+2*padY);
+      vctx.fillStyle = '#fde68a';
+      vctx.fillText(a.text, a.x+6/S.view.scale+padX, a.y-padY);
+    });
+  }
+  vctx.restore();
+}
+
+function drawAperture(x, y, r, rIn, rOut, color){
+  vctx.strokeStyle = color;
+  vctx.lineWidth = 1.5/S.view.scale;
+  vctx.beginPath(); vctx.arc(x, y, r, 0, 2*Math.PI); vctx.stroke();
+  vctx.setLineDash([4/S.view.scale, 4/S.view.scale]);
+  vctx.globalAlpha = 0.65;
+  vctx.beginPath(); vctx.arc(x, y, rIn, 0, 2*Math.PI); vctx.stroke();
+  vctx.beginPath(); vctx.arc(x, y, rOut, 0, 2*Math.PI); vctx.stroke();
+  vctx.setLineDash([]); vctx.globalAlpha = 1;
+}
+
+function screenToImg(sx, sy){
+  const rect = vc.getBoundingClientRect();
+  return {
+    x: (sx - rect.left - S.view.ox) / S.view.scale,
+    y: (sy - rect.top - S.view.oy) / S.view.scale
+  };
+}
+
+vc.addEventListener('wheel', e => {
+  e.preventDefault();
+  const f = S.frames[S.curIdx]; if(!f) return;
+  const zoom = e.deltaY < 0 ? 1.15 : 1/1.15;
+  const before = screenToImg(e.clientX, e.clientY);
+  const newScale = S.view.scale * zoom;
+  const rect = vc.getBoundingClientRect();
+  S.view.ox = e.clientX - rect.left - before.x * newScale;
+  S.view.oy = e.clientY - rect.top - before.y * newScale;
+  S.view.scale = newScale;
+  drawViewer();
+}, {passive:false});
+
+vc.addEventListener('touchstart', e => {
+  if(e.touches.length === 2){
+    touchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    touchStart = {
+      cx: (e.touches[0].clientX + e.touches[1].clientX)/2,
+      cy: (e.touches[0].clientY + e.touches[1].clientY)/2
+    };
+  } else if(e.touches.length === 1){
+    dragStart = {
+      x: e.touches[0].clientX, y: e.touches[0].clientY,
+      ox: S.view.ox, oy: S.view.oy, moved: false
+    };
+  }
+}, {passive:true});
+
+vc.addEventListener('touchmove', e => {
+  if(e.touches.length === 2 && touchStart){
+    const d = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    const cx = (e.touches[0].clientX + e.touches[1].clientX)/2;
+    const cy = (e.touches[0].clientY + e.touches[1].clientY)/2;
+    if(touchDist){
+      const k = d/touchDist;
+      const before = screenToImg(cx, cy);
+      const newScale = S.view.scale * k;
+      const rect = vc.getBoundingClientRect();
+      S.view.ox = cx - rect.left - before.x * newScale;
+      S.view.oy = cy - rect.top - before.y * newScale;
+      S.view.scale = newScale;
+      touchDist = d;
+      drawViewer();
+    }
+  } else if(e.touches.length === 1 && dragStart){
+    const dx = e.touches[0].clientX - dragStart.x;
+    const dy = e.touches[0].clientY - dragStart.y;
+    if(Math.abs(dx) > 5 || Math.abs(dy) > 5) dragStart.moved = true;
+    S.view.ox = dragStart.ox + dx;
+    S.view.oy = dragStart.oy + dy;
+    drawViewer();
+  }
+}, {passive:true});
+
+vc.addEventListener('touchend', e => {
+  if(dragStart && !dragStart.moved && S.frames[S.curIdx]){
+    const t = e.changedTouches[0];
+    const p = screenToImg(t.clientX, t.clientY);
+    const f = S.frames[S.curIdx];
+    if(p.x>=0 && p.y>=0 && p.x<f.width && p.y<f.height){
+      handleClick(p.x, p.y, t.clientX, t.clientY);
+    }
+  }
+  dragStart = null; touchDist = 0; touchStart = null;
+});
+
+vc.addEventListener('mousedown', e => {
+  dragStart = {
+    x: e.clientX, y: e.clientY,
+    ox: S.view.ox, oy: S.view.oy, moved: false
+  };
+});
+
+window.addEventListener('mousemove', e => {
+  const f = S.frames[S.curIdx];
+  if(f){
+    const p = screenToImg(e.clientX, e.clientY);
+    const ix = Math.round(p.x), iy = Math.round(p.y);
+    if(ix>=0 && iy>=0 && ix<f.width && iy<f.height){
+      $('pxInfo').textContent = `x:${ix} y:${iy} val:${f.data[iy*f.width+ix].toFixed(0)}`;
+    }
+  }
+  if(dragStart){
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    if(Math.abs(dx) > 3 || Math.abs(dy) > 3) dragStart.moved = true;
+    S.view.ox = dragStart.ox + dx;
+    S.view.oy = dragStart.oy + dy;
+    drawViewer();
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if(dragStart && !dragStart.moved && S.frames[S.curIdx]){
+    const rect = vc.getBoundingClientRect();
+    if(e.clientX>=rect.left && e.clientX<=rect.right &&
+       e.clientY>=rect.top && e.clientY<=rect.bottom){
+      const p = screenToImg(e.clientX, e.clientY);
+      const f = S.frames[S.curIdx];
+      if(p.x>=0 && p.y>=0 && p.x<f.width && p.y<f.height){
+        handleClick(p.x, p.y, e.clientX, e.clientY);
+      }
+    }
+  }
+  dragStart = null;
+});
+
+function handleClick(x, y, cx, cy){
+  if(S.mode === 'target'){
+    S.target = {x, y};
+    $('targetName').value = `Цель (${Math.round(x)}, ${Math.round(y)})`;
+    drawViewer();
+    saveLocal();
+    scheduleAutoProcess();
+  } else if(S.mode === 'ref'){
+    S.pendingRef = {x, y};
+    showPopup('refPop', cx, cy);
+    $('refMagInput').value = '';
+    $('refNameInput').value = '';
+    $('refMagInput').focus();
+  } else if(S.mode === 'anno'){
+    S.pendingAnno = {x, y};
+    showPopup('annoPop', cx, cy);
+    $('annoTextInput').value = '';
+    $('annoCatInput').value = '';
+    $('annoTextInput').focus();
+  }
+}
+
+function showPopup(id, cx, cy){
+  ['refPop','annoPop'].forEach(p => $(p).style.display = 'none');
+  const pop = $(id);
+  const wrap = $('viewerWrap').getBoundingClientRect();
+  const w = 210, h = 130;
+  let left = cx - wrap.left + 12;
+  let top = cy - wrap.top + 12;
+  if(left + w > wrap.width) left = wrap.width - w - 8;
+  if(top + h > wrap.height) top = wrap.height - h - 8;
+  if(left < 8) left = 8;
+  if(top < 8) top = 8;
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+  pop.style.display = 'block';
+}
+
+/* Mode switching */
+$('modeTarget').onclick = () => { S.mode = 'target'; setModeUI(); };
+$('modeRef').onclick = () => { S.mode = 'ref'; setModeUI(); };
+$('modeAnno').onclick = () => { S.mode = 'anno'; setModeUI(); };
+function setModeUI(){
+  $('modeTarget').classList.toggle('active', S.mode === 'target');
+  $('modeRef').classList.toggle('active', S.mode === 'ref');
+  $('modeAnno').classList.toggle('active', S.mode === 'anno');
+}
+
+/* Ref popup */
+$('refSave').onclick = () => {
+  const mag = parseFloat($('refMagInput').value);
+  if(isNaN(mag)){ toast('Введите величину опоры'); return; }
+  const name = $('refNameInput').value.trim() || `R${S.refs.length+1}`;
+  const color = REF_COLORS[S.refs.length % REF_COLORS.length];
+  S.refs.push({
+    x: S.pendingRef.x, y: S.pendingRef.y,
+    mag, name, color
+  });
+  $('refPop').style.display = 'none';
+  S.pendingRef = null;
+  renderRefs();
+  drawViewer();
+  saveLocal();
+  scheduleAutoProcess();
+  toast(`Опорная звезда добавлена (m=${mag})`);
+};
+$('refCancel').onclick = () => { $('refPop').style.display = 'none'; S.pendingRef = null; };
+
+/* Anno popup */
+$('annoSave').onclick = () => {
+  const txt = $('annoTextInput').value.trim();
+  if(txt && S.pendingAnno){
+    S.annotations.push({
+      x: S.pendingAnno.x, y: S.pendingAnno.y,
+      text: txt, cat: $('annoCatInput').value.trim()
+    });
+    saveLocal();
+    renderAnnotations();
+    drawViewer();
+  }
+  $('annoPop').style.display = 'none';
+  S.pendingAnno = null;
+};
+$('annoCancel').onclick = () => { $('annoPop').style.display = 'none'; S.pendingAnno = null; };
+
+/* Zoom buttons */
+function zoomAt(factor, cx, cy){
+  const f = S.frames[S.curIdx]; if(!f) return;
+  const rect = vc.getBoundingClientRect();
+  if(cx === undefined) cx = rect.left + rect.width/2;
+  if(cy === undefined) cy = rect.top + rect.height/2;
+  const before = screenToImg(cx, cy);
+  const newScale = S.view.scale * factor;
+  S.view.ox = cx - rect.left - before.x * newScale;
+  S.view.oy = cy - rect.top - before.y * newScale;
+  S.view.scale = newScale;
+  drawViewer();
+}
+$('btnZoomIn').onclick = () => zoomAt(1.25);
+$('btnZoomOut').onclick = () => zoomAt(1/1.25);
+$('btnFit').onclick = () => { if(S.curIdx >= 0) selectFrame(S.curIdx); };
+$('chkInv').onchange = () => { if(S.curIdx >= 0) selectFrame(S.curIdx); };
+$('chkCirc').onchange = drawViewer;
+$('chkPins').onchange = drawViewer;
+
+$('btnClearFrames').onclick = () => {
+  if(!S.frames.length) return;
+  if(!confirm('Очистить все кадры и измерения?')) return;
+  S.frames = []; S.curIdx = -1;
+  S.target = null; S.refs = [];
+  S.measurements = []; S.minima = [];
+  $('dropzone').style.display = 'block';
+  $('viewerWrap').style.display = 'none';
+  renderAll();
+  saveLocal();
+  toast('Очищено');
+};
+
+/* ============================================================
+   HISTOGRAM
+   ============================================================ */
+function drawHistogram(){
+  const c = $('histCanvas');
+  const rect = c.getBoundingClientRect();
+  if(rect.width < 10) return;
+  const dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(rect.width * dpr);
+  c.height = Math.round(80 * dpr);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, 80);
+  const f = S.frames[S.curIdx]; if(!f) return;
+  const bins = 128;
+  const hist = new Float32Array(bins);
+  const range = (f.max - f.min) || 1;
+  const step = Math.max(1, Math.floor(f.data.length / 150000));
+  for(let i=0;i<f.data.length;i+=step){
+    const b = Math.min(bins-1, Math.max(0, Math.floor((f.data[i]-f.min)/range*bins)));
+    hist[b]++;
+  }
+  const logMode = $('chkHistLog').checked;
+  let maxV = 0;
+  for(let i=0;i<bins;i++){
+    const v = logMode ? Math.log10(hist[i]+1) : hist[i];
+    if(v > maxV) maxV = v;
+  }
+  const bw = rect.width / bins;
+  const grad = ctx.createLinearGradient(0, 0, rect.width, 0);
+  grad.addColorStop(0, '#4e8cff');
+  grad.addColorStop(1, '#8b5cf6');
+  ctx.fillStyle = grad;
+  for(let i=0;i<bins;i++){
+    const v = logMode ? Math.log10(hist[i]+1) : hist[i];
+    const h = maxV > 0 ? (v/maxV) * 76 : 0;
+    ctx.fillRect(i*bw, 79-h, Math.max(1, bw-0.5), h);
+  }
+}
+$('chkHistLog').onchange = drawHistogram;
+
+/* ============================================================
+   PHOTOMETRY (MULTI-REF)
+   ============================================================ */
+function measureStar(f, cx, cy, r, rIn, rOut){
+  cx = Math.round(cx); cy = Math.round(cy);
+  let sum = 0, count = 0;
+  const ri = Math.ceil(r);
+  for(let y=Math.max(0, cy-ri); y<=Math.min(f.height-1, cy+ri); y++){
+    for(let x=Math.max(0, cx-ri); x<=Math.min(f.width-1, cx+ri); x++){
+      const dx = x-cx, dy = y-cy;
+      if(dx*dx + dy*dy <= r*r){ sum += f.data[y*f.width+x]; count++; }
+    }
+  }
+  let bgSum = 0, bgCount = 0;
+  const ro = Math.ceil(rOut);
+  for(let y=Math.max(0, cy-ro); y<=Math.min(f.height-1, cy+ro); y++){
+    for(let x=Math.max(0, cx-ro); x<=Math.min(f.width-1, cx+ro); x++){
+      const dx = x-cx, dy = y-cy, d2 = dx*dx + dy*dy;
+      if(d2 >= rIn*rIn && d2 <= rOut*rOut){ bgSum += f.data[y*f.width+x]; bgCount++; }
+    }
+  }
+  const bg = bgCount ? bgSum/bgCount : 0;
+  const net = sum - bg*count;
+  const noise = Math.sqrt(Math.max(1, sum + count*bg + (count*count)*Math.max(1,bg)/Math.max(1,bgCount)));
+  const snr = net / Math.max(1e-6, noise);
+  return {flux: sum, bg, net, count, snr};
+}
+
+function computeDifferentialForFrame(f, r, rIn, rOut){
+  if(!S.target || !S.refs.length) return null;
+  const t = measureStar(f, S.target.x, S.target.y, r, rIn, rOut);
+  if(t.net <= 0) return null;
+
+  // Zero point from all refs, weighted by inverse variance
+  const zps = [];
+  for(const ref of S.refs){
+    const rm = measureStar(f, ref.x, ref.y, r, rIn, rOut);
+    if(rm.net <= 0 || rm.snr < 1) continue;
+    const zp = ref.mag + 2.5 * Math.log10(rm.net);
+    const sigmaZP = 1.0857 / rm.snr;
+    const w = 1 / (sigmaZP * sigmaZP);
+    zps.push({zp, w});
+  }
+  if(!zps.length) return null;
+
+  const wSum = zps.reduce((a, b) => a + b.w, 0);
+  const zpAvg = zps.reduce((a, z) => a + z.zp * z.w, 0) / wSum;
+  const sigmaZPavg = 1 / Math.sqrt(wSum);
+
+  const mag = -2.5 * Math.log10(t.net) + zpAvg;
+  const sigmaTarget = 1.0857 / Math.max(1, t.snr);
+  const err = Math.sqrt(sigmaTarget*sigmaTarget + sigmaZPavg*sigmaZPavg);
+
+  return {
+    mag, err, snr: t.snr, flux: t.net,
+    nRefs: zps.length
+  };
+}
+
+/* Auto process all frames */
+function runAutoProcess(){
+  if(!S.frames.length){ return; }
+  if(!S.target || !S.refs.length){
+    $('lcHint').textContent = 'Укажите цель (режим «Цель») и хотя бы одну опорную звезду (режим «Опора»).';
+    return;
+  }
+  const r = Math.max(1, +$('apR').value || 12);
+  const rIn = Math.max(r+1, +$('bgIn').value || (r*1.6));
+  const rOut = Math.max(rIn+1, +$('bgOut').value || (r*2.6));
+
+  // Clear measurements for these frames
+  const names = new Set(S.frames.map(f => f.name));
+  S.measurements = S.measurements.filter(m => !names.has(m.frame));
+
+  let ok = 0;
+  for(const f of S.frames){
+    const res = computeDifferentialForFrame(f, r, rIn, rOut);
+    if(res){
+      f.meas = res;
+      S.measurements.push({
+        jd: f.jd,
+        mag: res.mag, err: res.err,
+        snr: res.snr, flux: res.flux,
+        frame: f.name, nRefs: res.nRefs
+      });
+      ok++;
+    }
+  }
+  if(ok > 0){
+    S.measurements.sort((a, b) => a.jd - b.jd);
+    if(!S.ephemeris.T0) S.ephemeris.T0 = S.measurements[0].jd;
+    $('lcHint').textContent = `Кривая построена по ${ok} кадрам (${S.refs.length} опорных, взвешенное среднее).`;
+    renderAll();
+    saveLocal();
+    return true;
+  } else {
+    $('lcHint').textContent = 'Не удалось измерить ни один кадр — проверьте апертуру.';
+  }
+  return false;
+}
+
+let autoTimer = null;
+function scheduleAutoProcess(){
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => {
+    if(S.frames.length >= 1 && S.target && S.refs.length > 0){
+      runAutoProcess();
+    }
+  }, 250);
+}
+
+/* Manual measure current frame */
+$('btnMeasure').onclick = () => {
+  const f = S.frames[S.curIdx];
+  if(!f){ toast('Кадр не загружен'); return; }
+  if(!S.target || !S.refs.length){ toast('Укажите цель и опору'); return; }
+  const r = Math.max(1, +$('apR').value || 12);
+  const rIn = Math.max(r+1, +$('bgIn').value || (r*1.6));
+  const rOut = Math.max(rIn+1, +$('bgOut').value || (r*2.6));
+  const res = computeDifferentialForFrame(f, r, rIn, rOut);
+  if(!res){ toast('Отрицательный поток'); return; }
+  $('resMag').textContent = res.mag.toFixed(3);
+  $('resErr').textContent = '±' + res.err.toFixed(3);
+  $('resSnr').textContent = res.snr.toFixed(1);
+  $('resFlux').textContent = res.flux.toFixed(0);
+  $('stTarget').textContent = res.mag.toFixed(2) + 'ᵐ';
+  f.meas = res;
+  renderFrames();
+};
+
+$('btnProcessAll').onclick = () => {
+  if(!S.frames.length){ toast('Загрузите кадры'); return; }
+  if(!S.target || !S.refs.length){ toast('Укажите цель и опору'); return; }
+  const ok = runAutoProcess();
+  if(ok) toast(`Обработано кадров: ${S.measurements.length}`);
+};
+
+/* ============================================================
+   FRAMES TABLE
+   ============================================================ */
+function renderFrames(){
+  const tb = $('framesBody');
+  tb.innerHTML = '';
+  $('frameCountTag').textContent = S.frames.length;
+  $('stFrames').textContent = S.frames.length;
+  $('stRefs').textContent = S.refs.length;
+
+  S.frames.forEach((f, i) => {
+    const tr = document.createElement('tr');
+    const dateStr = f.date ? f.date.toISOString().replace('T', ' ').slice(0, 19) : '—';
+    const src = f.dateSource === 'filename' ? '📄' :
+                f.dateSource === 'EXIF' ? '📷' :
+                f.dateSource === 'FITS' ? '🌟' : '⏰';
+    const m = f.meas;
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td class="mono" style="cursor:pointer;color:${i===S.curIdx?'#8cb6ff':'#fff'}" data-sel="${i}">${esc(f.name)}</td>
+      <td class="mono">${src} ${dateStr}</td>
+      <td class="mono">${f.jd ? f.jd.toFixed(4) : '—'}</td>
+      <td class="mono">${m ? m.mag.toFixed(3) : '—'}</td>
+      <td class="mono">${m ? '±'+m.err.toFixed(3) : '—'}</td>
+      <td class="mono">${m ? m.snr.toFixed(0) : '—'}</td>
+      <td class="mono">${m ? m.nRefs : '—'}</td>
+    `;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('[data-sel]').forEach(el => {
+    el.onclick = () => selectFrame(+el.dataset.sel);
+  });
+}
+
+/* ============================================================
+   REFS UI
+   ============================================================ */
+function renderRefs(){
+  const box = $('refsList');
+  box.innerHTML = '';
+  $('refCountTag').textContent = S.refs.length;
+  $('stRefs').textContent = S.refs.length;
+  if(!S.refs.length){
+    box.innerHTML = '<div style="color:var(--dim);font-size:12px;padding:6px 0">Опорных звёзд пока нет</div>';
+    return;
+  }
+  S.refs.forEach((ref, i) => {
+    const div = document.createElement('div');
+    div.className = 'ref-item';
+    div.innerHTML = `
+      <span class="ref-dot" style="background:${ref.color}"></span>
+      <span class="ref-name">R${i+1}</span>
+      <input class="ref-mag" type="number" step="0.01" data-mag="${i}" value="${ref.mag.toFixed(2)}">
+      <button class="btn-icon" data-del="${i}">✕</button>
+    `;
+    div.querySelector('[data-mag]').onchange = e => {
+      ref.mag = parseFloat(e.target.value) || 0;
+      saveLocal();
+      scheduleAutoProcess();
+    };
+    div.querySelector('[data-del]').onclick = () => {
+      S.refs.splice(i, 1);
+      // Recolor remaining
+      S.refs.forEach((r, idx) => r.color = REF_COLORS[idx % REF_COLORS.length]);
+      renderRefs();
+      drawViewer();
+      saveLocal();
+      scheduleAutoProcess();
+    };
+    box.appendChild(div);
+  });
+}
+
+/* ============================================================
+   CHART ENGINE
+   ============================================================ */
+function setupChart(canvas){
+  const rect = canvas.getBoundingClientRect();
+  if(rect.width < 10 || rect.height < 10) return null;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx, W: rect.width, H: rect.height};
+}
+
+function drawChart(canvasId, tipId, cfg){
+  const canvas = $(canvasId);
+  if(!canvas) return;
+  const setup = setupChart(canvas);
+  const tip = $(tipId);
+  if(!setup){
+    // Hidden tab — skip, will render when visible
+    if(tip) tip.style.display = 'none';
+    return;
+  }
+  const {ctx, W, H} = setup;
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = {l: 56, r: 16, t: 14, b: 36};
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+  if(pw < 20 || ph < 20) return;
+
+  if(!cfg.points || !cfg.points.length){
+    ctx.fillStyle = '#5d6779';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(cfg.emptyText || 'Нет данных для графика', W/2, H/2);
+    canvas.onmousemove = null;
+    if(tip) tip.style.display = 'none';
+    return;
+  }
+
+  const xs = [], ys = [];
+  cfg.points.forEach(p => { xs.push(p.x); ys.push(p.y); });
+  if(cfg.lines) cfg.lines.forEach(l => {
+    for(let i=0;i<l.xs.length;i++){ xs.push(l.xs[i]); ys.push(l.ys[i]); }
+  });
+
+  let minX = arrMin(xs), maxX = arrMax(xs);
+  let minY = arrMin(ys), maxY = arrMax(ys);
+  if(minX === maxX){ minX -= 1; maxX += 1; }
+  if(minY === maxY){ minY -= 1; maxY += 1; }
+  const dy = (maxY - minY) * 0.08;
+  minY -= dy; maxY += dy;
+
+  const sx = x => pad.l + ((x - minX) / (maxX - minX)) * pw;
+  const sy = y => cfg.invertY
+    ? pad.t + ((y - minY) / (maxY - minY)) * ph
+    : pad.t + ph - ((y - minY) / (maxY - minY)) * ph;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,.06)';
+  ctx.lineWidth = 1;
+  for(let i=0;i<=4;i++){
+    const gy = pad.t + ph * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + pw, gy); ctx.stroke();
+    const val = minY + (maxY - minY) * (1 - i/4);
+    ctx.fillStyle = '#5d6779';
+    ctx.font = '10.5px ui-monospace,monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(val.toFixed(cfg.yDigits ?? 2), pad.l - 6, gy + 4);
+  }
+  for(let i=0;i<=4;i++){
+    const gx = pad.l + pw * i / 4;
+    ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, pad.t + ph); ctx.stroke();
+    const val = minX + (maxX - minX) * i / 4;
+    ctx.fillStyle = '#5d6779';
+    ctx.font = '10.5px ui-monospace,monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(val.toFixed(cfg.xDigits ?? 2), gx, pad.t + ph + 16);
+  }
+  // Axis labels
+  ctx.fillStyle = '#8893a7';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(cfg.xLabel || '', pad.l + pw/2, H - 4);
+  ctx.save();
+  ctx.translate(12, pad.t + ph/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText(cfg.yLabel || '', 0, 0);
+  ctx.restore();
+
+  // Lines
+  if(cfg.lines) cfg.lines.forEach(l => {
+    if(!l.xs.length) return;
+    ctx.strokeStyle = l.color;
+    ctx.lineWidth = l.width || 2;
+    if(l.dash) ctx.setLineDash(l.dash);
+    ctx.beginPath();
+    l.xs.forEach((x, i) => {
+      const px = sx(x), py = sy(l.ys[i]);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Points
+  cfg.points.forEach(p => {
+    const px = sx(p.x), py = sy(p.y);
+    if(p.err && cfg.showErr){
+      const ey1 = sy(p.y - p.err), ey2 = sy(p.y + p.err);
+      ctx.strokeStyle = p.color || '#4e8cff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(px, ey1); ctx.lineTo(px, ey2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px-3, ey1); ctx.lineTo(px+3, ey1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px-3, ey2); ctx.lineTo(px+3, ey2); ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(px, py, p.r || 3.5, 0, 2*Math.PI);
+    ctx.fillStyle = p.color || '#4e8cff';
+    ctx.fill();
+  });
+
+  // Hover
+  canvas.onmousemove = e => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    let best = null, bestD = 18;
+    cfg.points.forEach(p => {
+      const px = sx(p.x), py = sy(p.y);
+      const d = Math.hypot(px - mx, py - my);
+      if(d < bestD){ bestD = d; best = p; }
+    });
+    if(best && tip){
+      tip.style.display = 'block';
+      tip.style.left = Math.min(mx + 10, W - 130) + 'px';
+      tip.style.top = Math.max(4, my - 40) + 'px';
+      tip.innerHTML = `${esc(cfg.xLabel || 'x')}: <b>${best.x.toFixed(cfg.xDigits ?? 4)}</b><br>${esc(cfg.yLabel || 'y')}: <b>${best.y.toFixed(cfg.yDigits ?? 3)}</b>` + (best.err ? ` ± ${best.err.toFixed(3)}` : '');
+    } else if(tip){
+      tip.style.display = 'none';
+    }
+  };
+  canvas.onmouseleave = () => { if(tip) tip.style.display = 'none'; };
+}
+
+function exportChartSVG(canvasId, filename){
+  const canvas = $(canvasId);
+  if(!canvas || !canvas.width || !canvas.height){ toast('График пуст'); return; }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">
+    <image href="${canvas.toDataURL('image/png')}" width="${canvas.width}" height="${canvas.height}"/>
+  </svg>`;
+  downloadText(svg, filename, 'image/svg+xml');
+}
+$('btnExportLc').onclick = () => exportChartSVG('lcChart', 'lightcurve_time.svg');
+$('btnExportPh').onclick = () => exportChartSVG('phChart', 'lightcurve_phase.svg');
+$('btnExportOCsvg').onclick = () => exportChartSVG('ocChart', 'oc_diagram.svg');
+
+/* ============================================================
+   RENDER CHARTS
+   ============================================================ */
+function renderCharts(){
+  const ms = S.measurements;
+  if(!ms.length){
+    drawChart('lcChart', 'lcTip', {points: [], emptyText: 'Загрузите кадры и укажите цель + опоры'});
+    drawChart('phChart', 'phTip', {points: [], emptyText: 'Задайте период и T₀'});
+    return;
+  }
+  // Time chart
+  const minJD = arrMin(ms.map(m => m.jd));
+  const allHaveJD = ms.every(m => !isNaN(m.jd));
+  const ptsT = ms.map(m => ({
+    x: allHaveJD ? (m.jd - minJD) * 24 : ms.indexOf(m),
+    y: m.mag,
+    err: m.err,
+    color: '#4e8cff'
+  }));
+  drawChart('lcChart', 'lcTip', {
+    points: ptsT,
+    invertY: true,
+    showErr: true,
+    xLabel: allHaveJD ? 'Время от начала, часы' : 'Индекс кадра',
+    yLabel: 'm',
+    xDigits: 2,
+    yDigits: 2
+  });
+
+  // Phase chart
+  const P = S.period || (+$('pFixed').value) || 0;
+  const T0 = S.ephemeris.T0 || ms[0].jd;
+  let ptsP;
+  if(P > 0){
+    ptsP = ms.map(m => {
+      let ph = ((m.jd - T0) / P) % 1;
+      if(ph < 0) ph += 1;
+      return {x: ph, y: m.mag, err: m.err, color: '#8b5cf6'};
+    });
+  } else {
+    ptsP = ms.map(m => ({x: 0.5, y: m.mag, err: m.err, color: '#8b5cf6'}));
+  }
+  drawChart('phChart', 'phTip', {
+    points: ptsP,
+    invertY: true,
+    showErr: true,
+    xLabel: P > 0 ? `Фаза (P=${P.toFixed(6)} d)` : 'Задайте период',
+    yLabel: 'm',
+    xDigits: 3,
+    yDigits: 2
+  });
+}
+
+/* ============================================================
+   PERIOD SEARCH (PDM)
+   ============================================================ */
+$('btnSearchPeriod').onclick = () => {
+  const data = S.measurements;
+  if(data.length < 6){ toast('Нужно ≥6 измерений'); return; }
+  if(!data.every(m => !isNaN(m.jd))){ toast('Некорректные даты'); return; }
+  const pMin = Math.max(0.01, +$('pMin').value || 0.15);
+  const pMax = Math.max(pMin + 0.05, +$('pMax').value || 12);
+  const N = 1000;
+  const t0 = arrMin(data.map(d => d.jd));
+  const yMean = data.reduce((a, d) => a + d.mag, 0) / data.length;
+  const varTotal = data.reduce((a, d) => a + (d.mag - yMean)**2, 0) / data.length;
+  if(varTotal < 1e-9){ toast('Нулевая дисперсия'); return; }
+  const bins = 12;
+  const results = [];
+  for(let k=0;k<N;k++){
+    const P = pMin + (pMax - pMin) * (k / (N - 1));
+    const binSum = new Float32Array(bins), binCnt = new Float32Array(bins);
+    for(const d of data){
+      let ph = ((d.jd - t0) / P) % 1;
+      if(ph < 0) ph += 1;
+      const b = Math.min(bins - 1, Math.floor(ph * bins));
+      binSum[b] += d.mag; binCnt[b]++;
+    }
+    let sumSq = 0, cnt = 0;
+    for(const d of data){
+      let ph = ((d.jd - t0) / P) % 1;
+      if(ph < 0) ph += 1;
+      const b = Math.min(bins - 1, Math.floor(ph * bins));
+      const mean = binCnt[b] ? binSum[b]/binCnt[b] : d.mag;
+      sumSq += (d.mag - mean)**2;
+      cnt++;
+    }
+    results.push({P, theta: (sumSq/cnt) / varTotal});
+  }
+  results.sort((a, b) => a.theta - b.theta);
+  const cand = [];
+  for(const r of results){
+    if(!cand.some(c => Math.abs(c.P - r.P) / c.P < 0.01)) cand.push(r);
+    if(cand.length >= 6) break;
+  }
+  const box = $('periodCandidates');
+  box.innerHTML = `<div class="hint" style="margin:10px 0">Лучшие кандидаты PDM (меньше θ — лучше):</div>`;
+  cand.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'anno-item';
+    row.innerHTML = `
+      <b class="mono" style="color:#8cb6ff;font-size:12px">P = ${c.P.toFixed(6)} d</b>
+      <span style="color:var(--muted);font-size:11.5px;font-family:ui-monospace,monospace">θ = ${c.theta.toFixed(4)}</span>
+      <button class="btn btn-grad btn-sm" style="margin-left:auto">Применить</button>
+    `;
+    row.querySelector('button').onclick = () => {
+      S.period = c.P;
+      if(!S.ephemeris.T0) S.ephemeris.T0 = t0;
+      S.ephemeris.P = c.P;
+      $('ephemT0').value = S.ephemeris.T0.toFixed(6);
+      $('ephemP').value = c.P.toFixed(6);
+      $('pFixed').value = c.P.toFixed(6);
+      toast(`Период применён: ${c.P.toFixed(6)} d`);
+      renderCharts();
+      renderMinima();
+      saveLocal();
+    };
+    box.appendChild(row);
+  });
+  toast('Поиск периода завершён');
+};
+
+/* ============================================================
+   MINIMA & O-C
+   ============================================================ */
+function renderMinima(){
+  const tb = $('minBody');
+  tb.innerHTML = '';
+  const T0 = +$('ephemT0').value || S.ephemeris.T0 || 0;
+  const P = +$('ephemP').value || S.ephemeris.P || 0;
+  S.minima.forEach((m, i) => {
+    const E = P > 0 ? Math.round((m.jd - T0) / P) : 0;
+    const C = T0 + P * E;
+    const oc = (m.jd - C) * 1440;
+    m.epoch = E; m.oc = oc;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="tag ${m.type==='primary'?'tag-p':'tag-s'}" data-toggle="${i}">${m.type==='primary'?'Главный':'Вторичный'}</span></td>
+      <td class="mono">${m.jd.toFixed(5)}</td>
+      <td class="mono">${E}</td>
+      <td class="mono">${C.toFixed(5)}</td>
+      <td class="mono" style="color:${Math.abs(oc)>5?'#fbbf24':'#6ee7b7'}">${oc.toFixed(2)}</td>
+      <td class="mono">±${(m.err * 1440).toFixed(2)}</td>
+      <td>${esc(m.method)}</td>
+      <td><button class="btn-icon" data-delmin="${i}">✕</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('[data-delmin]').forEach(el => {
+    el.onclick = () => {
+      S.minima.splice(+el.dataset.delmin, 1);
+      renderMinima(); drawOC(); saveLocal();
+    };
+  });
+  tb.querySelectorAll('[data-toggle]').forEach(el => {
+    el.onclick = () => {
+      const i = +el.dataset.toggle;
+      S.minima[i].type = S.minima[i].type === 'primary' ? 'secondary' : 'primary';
+      renderMinima(); drawOC(); saveLocal();
+    };
+  });
+  if(S.minima.length){
+    $('stOC').textContent = (S.minima[S.minima.length-1].oc || 0).toFixed(2);
+  }
+  drawOC();
+}
+
+$('btnAutoMin').onclick = () => {
+  if(S.measurements.length < 5){ toast('Мало измерений'); return; }
+  const pts = [...S.measurements].sort((a, b) => a.jd - b.jd);
+  // Remove previously auto-detected, keep manual
+  S.minima = S.minima.filter(m => m.method !== 'parabola' && m.method !== 'global-max');
+  const found = [];
+  for(let i=1;i<pts.length-1;i++){
+    if(pts[i].mag > pts[i-1].mag && pts[i].mag > pts[i+1].mag){
+      const x0 = pts[i-1].jd, y0 = pts[i-1].mag;
+      const x1 = pts[i].jd, y1 = pts[i].mag;
+      const x2 = pts[i+1].jd, y2 = pts[i+1].mag;
+      const denom = (x0-x1)*(x0-x2)*(x1-x2);
+      if(Math.abs(denom) < 1e-18) continue;
+      const A = (x2*(y1-y0) + x1*(y0-y2) + x0*(y2-y1)) / denom;
+      const B = (x2*x2*(y0-y1) + x1*x1*(y2-y0) + x0*x0*(y1-y2)) / denom;
+      if(A >= 0) continue;
+      const tMin = -B / (2*A);
+      found.push({
+        type: 'primary',
+        jd: tMin,
+        err: Math.max(0.001, pts[i].err || 0.002),
+        method: 'parabola',
+        mag: pts[i].mag
+      });
+    }
+  }
+  if(!found.length){
+    let idx = 0;
+    for(let i=1;i<pts.length;i++) if(pts[i].mag > pts[idx].mag) idx = i;
+    found.push({
+      type: 'primary',
+      jd: pts[idx].jd,
+      err: Math.max(0.002, pts[idx].err || 0.002),
+      method: 'global-max',
+      mag: pts[idx].mag
+    });
+  }
+  const maxMag = arrMax(found.map(f => f.mag));
+  found.forEach(m => { m.type = m.mag >= maxMag * 0.98 ? 'primary' : 'secondary'; });
+  S.minima.push(...found);
+  if(!S.ephemeris.T0){
+    S.ephemeris.T0 = S.minima[0].jd;
+    $('ephemT0').value = S.ephemeris.T0.toFixed(6);
+  }
+  toast(`Найдено минимумов: ${found.length}`);
+  renderMinima();
+  saveLocal();
+};
+
+$('btnAddMin').onclick = () => {
+  const v = prompt('JD момента минимума:', S.ephemeris.T0 ? S.ephemeris.T0.toFixed(5) : '');
+  if(!v) return;
+  const jd = parseFloat(v);
+  if(isNaN(jd)){ toast('Некорректный JD'); return; }
+  S.minima.push({type: 'primary', jd, err: 0.002, method: 'manual'});
+  renderMinima();
+  saveLocal();
+};
+
+function drawOC(){
+  const T0 = +$('ephemT0').value || S.ephemeris.T0 || 0;
+  const P = +$('ephemP').value || S.ephemeris.P || 0;
+  const pts = S.minima.map(m => {
+    const E = P > 0 ? Math.round((m.jd - T0) / P) : 0;
+    const C = T0 + P * E;
+    return {
+      x: E, y: (m.jd - C) * 1440, err: m.err * 1440,
+      color: m.type === 'primary' ? '#4e8cff' : '#a78bfa',
+      type: m.type
+    };
+  });
+  const lines = [];
+  let fitInfo = null;
+  if(pts.length >= 2){
+    const mode = $('ocModel').value;
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    if(mode === 'linear'){
+      const n = pts.length;
+      const sx = xs.reduce((a, b) => a + b, 0), sy = ys.reduce((a, b) => a + b, 0);
+      const sxx = xs.reduce((a, b) => a + b*b, 0), sxy = xs.reduce((a, b, i) => a + b*ys[i], 0);
+      const den = n*sxx - sx*sx;
+      const slope = den ? (n*sxy - sx*sy) / den : 0;
+      const inter = (sy - slope*sx) / n;
+      const minX = arrMin(xs), maxX = arrMax(xs);
+      lines.push({xs: [minX, maxX], ys: [inter + slope*minX, inter + slope*maxX], color: '#34d399', width: 2});
+      fitInfo = {T0: T0 + inter/1440, P: P + slope/1440, dP: slope/1440, dPdt: 0};
+    } else {
+      const n = pts.length;
+      let S0 = n, S1 = 0, S2 = 0, S3 = 0, S4 = 0, Sy = 0, Sxy = 0, Sx2y = 0;
+      for(let i=0;i<n;i++){
+        const x = xs[i], y = ys[i];
+        S1 += x; S2 += x*x; S3 += x*x*x; S4 += x*x*x*x;
+        Sy += y; Sxy += x*y; Sx2y += x*x*y;
+      }
+      const M = [[S0, S1, S2, Sy], [S1, S2, S3, Sxy], [S2, S3, S4, Sx2y]];
+      let singular = false;
+      for(let i=0;i<3;i++){
+        let piv = i;
+        for(let r=i+1;r<3;r++) if(Math.abs(M[r][i]) > Math.abs(M[piv][i])) piv = r;
+        if(Math.abs(M[piv][i]) < 1e-12){ singular = true; break; }
+        [M[i], M[piv]] = [M[piv], M[i]];
+        const d = M[i][i];
+        for(let c=i;c<4;c++) M[i][c] /= d;
+        for(let r=0;r<3;r++) if(r !== i){
+          const f = M[r][i];
+          for(let c=i;c<4;c++) M[r][c] -= f * M[i][c];
+        }
+      }
+      if(!singular){
+        const a = M[0][3], b = M[1][3], c = M[2][3];
+        const minX = arrMin(xs), maxX = arrMax(xs);
+        const curveX = [], curveY = [];
+        for(let i=0;i<=40;i++){
+          const x = minX + (maxX - minX) * i / 40;
+          curveX.push(x); curveY.push(a + b*x + c*x*x);
+        }
+        lines.push({xs: curveX, ys: curveY, color: '#34d399', width: 2});
+        const dP = b / 1440;
+        const dPdtSecYr = P > 0 ? (2*c/1440 / P) * 365.25 * 86400 : 0;
+        fitInfo = {T0: T0 + a/1440, P: P + dP, dP, dPdt: dPdtSecYr};
+      }
+    }
+    if(fitInfo){
+      S.ocFit = fitInfo;
+      $('ephemSummary').style.display = 'block';
+      $('fitT0').textContent = fitInfo.T0.toFixed(5);
+      $('fitP').textContent = fitInfo.P.toFixed(6);
+      $('fitDP').textContent = (fitInfo.dP * 86400).toFixed(2) + ' с';
+      $('fitDPDT').textContent = fitInfo.dPdt.toFixed(3) + ' с/г';
+    } else {
+      $('ephemSummary').style.display = 'none';
+    }
+  } else {
+    $('ephemSummary').style.display = 'none';
+  }
+  drawChart('ocChart', 'ocTip', {
+    points: pts,
+    lines,
+    invertY: false,
+    showErr: true,
+    xLabel: 'Эпоха E',
+    yLabel: 'O–C, мин',
+    xDigits: 0,
+    yDigits: 2,
+    emptyText: 'Добавьте минимумы для O–C диаграммы'
+  });
+}
+
+$('ephemT0').oninput = () => { S.ephemeris.T0 = +$('ephemT0').value; renderMinima(); };
+$('ephemP').oninput = () => {
+  S.ephemeris.P = +$('ephemP').value;
+  S.period = +$('ephemP').value;
+  renderCharts();
+  renderMinima();
+};
+$('ocModel').onchange = drawOC;
+
+/* ============================================================
+   ANNOTATIONS
+   ============================================================ */
+function renderAnnotations(){
+  const box = $('annoList');
+  box.innerHTML = '';
+  if(!S.annotations.length){
+    box.innerHTML = '<div style="color:var(--dim);font-size:12px">Меток пока нет</div>';
+    return;
+  }
+  S.annotations.forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'anno-item';
+    div.innerHTML = `
+      <span style="color:#fbbf24;font-size:14px">●</span>
+      <input data-t="${i}">
+      <span class="mono" style="color:var(--dim);font-size:10.5px">${Math.round(a.x)},${Math.round(a.y)}</span>
+      <button class="btn-icon" data-da="${i}">✕</button>
+    `;
+    const inp = div.querySelector('input');
+    inp.value = a.text;
+    inp.onchange = e => { a.text = e.target.value; saveLocal(); drawViewer(); };
+    div.querySelector('button').onclick = () => {
+      S.annotations.splice(i, 1);
+      renderAnnotations();
+      drawViewer();
+      saveLocal();
+    };
+    box.appendChild(div);
+  });
+}
+$('btnClearAnno').onclick = () => {
+  if(confirm('Удалить все метки?')){
+    S.annotations = [];
+    renderAnnotations();
+    drawViewer();
+    saveLocal();
+  }
+};
+
+/* ============================================================
+   EQUIPMENT
+   ============================================================ */
+const EQ_IDS = ['eqTelType','eqTelModel','eqTelAp','eqTelFL','eqTelFR',
+  'eqCamModel','eqCamSensor','eqCamPx','eqCamISO','eqCamBits',
+  'eqMntModel','eqMntType','eqMntGuide',
+  'eqDate','eqLoc','eqExp','eqFrames','eqObserver'];
+
+$('btnSaveEq').onclick = () => {
+  const eq = {};
+  EQ_IDS.forEach(id => { if($(id)) eq[id] = $(id).value; });
+  LS.set('pc_equipment', JSON.stringify(eq));
+  toast('Оборудование сохранено');
+};
+function loadEquipment(){
+  try {
+    const eq = JSON.parse(LS.get('pc_equipment') || '{}');
+    EQ_IDS.forEach(id => { if(eq[id] !== undefined && $(id)) $(id).value = eq[id]; });
+  } catch(e){}
+}
+
+/* ============================================================
+   SESSION SAVE/LOAD
+   ============================================================ */
+function saveLocal(){
+  try {
+    LS.set('pc_session', JSON.stringify({
+      target: S.target,
+      refs: S.refs,
+      annotations: S.annotations,
+      measurements: S.measurements,
+      minima: S.minima,
+      ephemeris: S.ephemeris,
+      period: S.period,
+      targetName: $('targetName').value,
+      apR: $('apR').value, bgIn: $('bgIn').value, bgOut: $('bgOut').value,
+      targetRA: $('targetRA').value, targetDec: $('targetDec').value,
+      obsLat: $('obsLat').value, obsLon: $('obsLon').value,
+      timeCorr: $('timeCorr').value
+    }));
+  } catch(e){}
+}
+
+function loadLocal(){
+  try {
+    const d = JSON.parse(LS.get('pc_session') || 'null');
+    if(!d) return;
+    S.target = d.target || null;
+    S.refs = d.refs || [];
+    S.annotations = d.annotations || [];
+    S.measurements = d.measurements || [];
+    S.minima = d.minima || [];
+    S.ephemeris = d.ephemeris || {T0:0, P:0};
+    S.period = d.period || 0;
+    if(d.targetName) $('targetName').value = d.targetName;
+    ['apR','bgIn','bgOut','targetRA','targetDec','obsLat','obsLon','timeCorr'].forEach(k => {
+      if(d[k] !== undefined && $(k)) $(k).value = d[k];
+    });
+    if(S.ephemeris.T0) $('ephemT0').value = S.ephemeris.T0;
+    if(S.ephemeris.P) $('ephemP').value = S.ephemeris.P;
+    if(S.period) $('pFixed').value = S.period;
+  } catch(e){}
+}
+
+$('btnExportCsv').onclick = () => {
+  let csv = 'JD_UTC,mag,err,snr,flux,frame,nRefs\n';
+  S.measurements.forEach(m => {
+    csv += `${m.jd.toFixed(6)},${m.mag.toFixed(4)},${m.err.toFixed(4)},${m.snr.toFixed(2)},${m.flux.toFixed(2)},"${m.frame}",${m.nRefs}\n`;
+  });
+  downloadText(csv, 'measurements.csv', 'text/csv');
+};
+
+$('btnExportOC').onclick = () => {
+  const T0 = +$('ephemT0').value || S.ephemeris.T0, P = +$('ephemP').value || S.ephemeris.P;
+  let csv = 'Type,JD_UTC,E,C,OC_min,Err_min,Method\n';
+  S.minima.forEach(m => {
+    const E = P > 0 ? Math.round((m.jd - T0) / P) : 0;
+    const C = T0 + P * E;
+    csv += `${m.type==='primary'?'P':'S'},${m.jd.toFixed(6)},${E},${C.toFixed(6)},${((m.jd-C)*1440).toFixed(3)},${(m.err*1440).toFixed(3)},${m.method}\n`;
+  });
+  downloadText(csv, 'minima_oc.csv', 'text/csv');
+};
+
+$('btnExportSession').onclick = () => {
+  const data = {
+    target: S.target, refs: S.refs,
+    annotations: S.annotations,
+    measurements: S.measurements,
+    minima: S.minima,
+    ephemeris: S.ephemeris,
+    period: S.period,
+    equipment: Object.fromEntries(EQ_IDS.map(id => [id, $(id) ? $(id).value : '']))
+  };
+  downloadText(JSON.stringify(data, null, 2), 'photocurve_session.json', 'application/json');
+};
+
+$('btnImportSession').onclick = () => $('sessionInput').click();
+$('sessionInput').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    S.target = d.target || null;
+    S.refs = d.refs || [];
+    S.annotations = d.annotations || [];
+    S.measurements = d.measurements || [];
+    S.minima = d.minima || [];
+    S.ephemeris = d.ephemeris || {T0:0, P:0};
+    S.period = d.period || 0;
+    if(d.equipment) EQ_IDS.forEach(id => { if(d.equipment[id] !== undefined && $(id)) $(id).value = d.equipment[id]; });
+    if(S.ephemeris.T0) $('ephemT0').value = S.ephemeris.T0;
+    if(S.ephemeris.P) $('ephemP').value = S.ephemeris.P;
+    renderAll();
+    saveLocal();
+    toast('Сессия импортирована');
+  } catch(err){ toast('Ошибка: ' + err.message); }
+  e.target.value = '';
+};
+
+/* ============================================================
+   DEMO
+   ============================================================ */
+$('btnDemo').onclick = () => {
+  if(S.measurements.length && !confirm('Заменить текущие данные демо?')) return;
+  S.measurements = []; S.minima = [];
+  const T0 = 2460325.32;
+  const P = 0.734521;
+  const n = 48;
+  for(let i=0;i<n;i++){
+    const jd = T0 + (i/n) * P * 1.35 - 0.15;
+    let ph = ((jd - T0) / P) % 1; if(ph < 0) ph += 1;
+    let dm = 0;
+    const d1 = Math.min(ph, 1-ph);
+    if(d1 < 0.08) dm += 0.65 * Math.max(0, 1 - (d1/0.08)**2);
+    const d2 = Math.abs(ph - 0.5);
+    if(d2 < 0.08) dm += 0.22 * Math.max(0, 1 - (d2/0.08)**2);
+    const mag = 12.10 + dm + (Math.random() - 0.5) * 0.03;
+    S.measurements.push({
+      jd, mag,
+      err: 0.012 + Math.random() * 0.008,
+      snr: 50 + Math.random() * 30,
+      flux: 1000,
+      frame: 'demo_' + i,
+      nRefs: 2
+    });
+  }
+  S.period = P;
+  S.ephemeris = {T0, P};
+  $('ephemT0').value = T0.toFixed(6);
+  $('ephemP').value = P.toFixed(6);
+  $('pFixed').value = P.toFixed(6);
+  $('targetName').value = 'AI Dra (демо)';
+  $('stTarget').textContent = '12.10ᵐ';
+  for(let E=0;E<=4;E++){
+    const oc = (0.004*E + 0.0008*E*E) / 1440;
+    S.minima.push({
+      type: E % 2 === 0 ? 'primary' : 'secondary',
+      jd: T0 + P*E + oc + (E % 2 === 0 ? 0 : P*0.5),
+      err: 0.0018,
+      method: 'parabola'
+    });
+  }
+  renderAll();
+  saveLocal();
+  toast('Демо-загрузка: AI Dra');
+};
+
+/* ============================================================
+   PRINT REPORT
+   ============================================================ */
+$('btnPrint').onclick = () => {
+  // Ensure charts are on active tabs during capture
+  const origTab = document.querySelector('.tab.active').dataset.tab;
+
+  // Render charts on visible canvases
+  activateTab('curve');
+  renderCharts();
+  // Capture curve
+  const lcImg = $('lcChart').toDataURL('image/png');
+  const phImg = $('phChart').toDataURL('image/png');
+
+  activateTab('oc');
+  drawOC();
+  const ocImg = $('ocChart').toDataURL('image/png');
+
+  activateTab(origTab);
+
+  const T0 = +$('ephemT0').value || S.ephemeris.T0 || 0;
+  const P = +$('ephemP').value || S.ephemeris.P || 0;
+
+  const eqRows = [
+    ['Телескоп', $('eqTelModel').value || '—', 'Апертура', ($('eqTelAp').value || '—') + ' мм'],
+    ['Камера', $('eqCamModel').value || '—', 'Экспозиция', ($('eqExp').value || '—') + ' с'],
+    ['Монтировка', $('eqMntModel').value || '—', 'Наблюдатель', $('eqObserver').value || '—'],
+    ['Место', $('eqLoc').value || '—', 'Дата', $('eqDate').value || '—']
+  ];
+
+  const measRows = S.measurements.map((m, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${m.jd.toFixed(5)}</td>
+      <td>${m.mag.toFixed(3)}</td>
+      <td>±${m.err.toFixed(3)}</td>
+      <td>${m.snr.toFixed(1)}</td>
+      <td>${m.nRefs || '—'}</td>
+    </tr>
+  `).join('');
+
+  const minRows = S.minima.map(m => {
+    const E = P > 0 ? Math.round((m.jd - T0) / P) : 0;
+    const C = T0 + P * E;
+    return `<tr>
+      <td>${m.type === 'primary' ? 'Главный' : 'Вторичный'}</td>
+      <td>${m.jd.toFixed(5)}</td>
+      <td>${E}</td>
+      <td>${C.toFixed(5)}</td>
+      <td>${((m.jd - C) * 1440).toFixed(2)}</td>
+      <td>±${(m.err * 1440).toFixed(2)}</td>
+    </tr>`;
+  }).join('');
+
+  const fitInfo = S.ocFit;
+  const fitBlock = fitInfo ? `<p style="font-size:13px">Подгонка: T₀ = <b>${fitInfo.T0.toFixed(5)}</b> JD, P = <b>${fitInfo.P.toFixed(6)}</b> d, ΔP = <b>${(fitInfo.dP * 86400).toFixed(2)}</b> с, dP/dt = <b>${fitInfo.dPdt.toFixed(3)}</b> с/год</p>` : '';
+
+  const w = window.open('', '_blank');
+  if(!w){ toast('Разрешите всплывающие окна'); return; }
+
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Отчёт — ${esc($('targetName').value)}</title>
+  <style>
+    body{font-family:Arial,sans-serif;color:#111;padding:24px;max-width:900px;margin:0 auto}
+    h1{font-size:19px;margin-bottom:4px}
+    h2{font-size:13px;margin:16px 0 7px;border-bottom:1px solid #ccc;padding-bottom:3px}
+    table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:10px}
+    td,th{border:1px solid #ddd;padding:4px 7px;text-align:left}
+    th{background:#f3f4f6}
+    img{max-width:100%;border:1px solid #ddd;margin-bottom:8px}
+    .meta{color:#555;font-size:11.5px;margin-bottom:14px}
+    @media print{body{padding:10px}}
+  </style></head><body>
+  <h1>Отчёт фотометрии и O–C: ${esc($('targetName').value || '—')}</h1>
+  <div class="meta">Дата печати: ${new Date().toLocaleString()} • Опорных звёзд: ${S.refs.length}</div>
+  <h2>1. Оборудование и условия</h2>
+  <table>${eqRows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td><th>${esc(r[2])}</th><td>${esc(r[3])}</td></tr>`).join('')}</table>
+  <h2>2. Эфемерида</h2>
+  <p style="font-size:12.5px">T₀ = <b>${T0.toFixed(6)}</b> JD &nbsp;|&nbsp; P = <b>${P.toFixed(6)}</b> суток</p>
+  ${fitBlock}
+  <h2>3. Кривая блеска по времени</h2>
+  <img src="${lcImg}">
+  <h2>4. Фазированная кривая</h2>
+  <img src="${phImg}">
+  <h2>5. Диаграмма O–C</h2>
+  <img src="${ocImg}">
+  <h2>6. Минимумы</h2>
+  <table><thead><tr><th>Тип</th><th>JD</th><th>E</th><th>C</th><th>O–C мин</th><th>±σ</th></tr></thead><tbody>${minRows || '<tr><td colspan="6">—</td></tr>'}</tbody></table>
+  <h2>7. Измерения</h2>
+  <table><thead><tr><th>#</th><th>JD</th><th>m</th><th>±σ</th><th>SNR</th><th>Опор</th></tr></thead><tbody>${measRows || '<tr><td colspan="6">—</td></tr>'}</tbody></table>
+  </body></html>`);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 500);
+};
+
+/* ============================================================
+   TABS & RENDER ALL
+   ============================================================ */
+function activateTab(name){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+}
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    activateTab(btn.dataset.tab);
+    requestAnimationFrame(() => renderAll());
+  };
+});
+
+function updateFrameUI(){
+  const f = S.frames[S.curIdx];
+  if(!f) return;
+  if(f.meas){
+    $('resMag').textContent = f.meas.mag.toFixed(3);
+    $('resErr').textContent = '±' + f.meas.err.toFixed(3);
+    $('resSnr').textContent = f.meas.snr.toFixed(1);
+    $('resFlux').textContent = f.meas.flux.toFixed(0);
+    $('stTarget').textContent = f.meas.mag.toFixed(2) + 'ᵐ';
+  } else {
+    $('resMag').textContent = '—';
+    $('resErr').textContent = '—';
+    $('resSnr').textContent = '—';
+    $('resFlux').textContent = '—';
+  }
+}
+
+function renderAll(){
+  renderFrames();
+  renderRefs();
+  renderCharts();
+  renderMinima();
+  renderAnnotations();
+  if(S.curIdx >= 0) updateFrameUI();
+}
+
+/* ============================================================
+   FILE INPUT & DROP
+   ============================================================ */
+const dz = $('dropzone');
+dz.onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => { loadFiles([...e.target.files]); e.target.value = ''; };
+['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault(); dz.classList.add('drag');
+}));
+['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault(); dz.classList.remove('drag');
+}));
+dz.addEventListener('drop', e => loadFiles([...e.dataTransfer.files]));
+
+/* ============================================================
+   RESIZE
+   ============================================================ */
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    resizeCanvas();
+    drawViewer();
+    drawHistogram();
+    renderCharts();
+    drawOC();
+  }, 150);
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(function init(){
+  loadEquipment();
+  loadLocal();
+  renderAll();
+  resizeCanvas();
+  // If session restored target/refs and files not loaded, still show refs
+})();
+</script>
+</body>
+</html>
